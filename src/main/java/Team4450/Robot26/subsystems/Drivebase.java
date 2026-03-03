@@ -84,6 +84,8 @@ public class Drivebase extends SubsystemBase {
         .withRotationalDeadband(kMaxAngularRate * ROTATION_DEADBAND) // Add deadbands
         .withDriveRequestType(DriveRequestType.OpenLoopVoltage); // Use open-loop control for drive motors
 
+    //@TODO should update to velocity control at some point
+
     public Drivebase() {
         Util.consoleLog();
 
@@ -112,7 +114,7 @@ public class Drivebase extends SubsystemBase {
 
         RobotModeTriggers.disabled().whileTrue(
                 sdsDrivebase.applyRequest(() -> idle).ignoringDisable(true));
-
+        //@TODO why are we running this while disabled? Shouldn't we just set the idle request once when we enter disabled mode? This seems like it would be sending a lot of redundant idle requests to the drivebase.
         // Set tracking of robot field position at starting point. Blue perspective.
         // note that this doesn't really do much because PathPlanner redoes this anyway.
         // More for a starting pose in sim testing.
@@ -610,6 +612,7 @@ public class Drivebase extends SubsystemBase {
     }
 
     public void toggleHubTracking() {
+        Constants.COMPASS_MODE = !Constants.COMPASS_MODE;
         Constants.HUB_TRACKING = !Constants.HUB_TRACKING;
     }
 
