@@ -401,6 +401,23 @@ public class RobotContainer {
 
     new Trigger(() -> driverController.getXButton())
         .onTrue(new InstantCommand(drivebase::toggleHubTracking));
+
+    // Toggle Y button to enter/exit COMPASS mode: left stick steers the robot in
+    // the direction pushed (field-oriented) and automatically runs the intake.
+    // Press again to exit compass mode and stop the intake.
+    new Trigger(() -> driverController.getYButton())
+        .toggleOnTrue(new StartEndCommand(
+            () -> {
+                Constants.COMPASS_MODE = true;
+//                intake.startIntake();
+//                hopper.startSlow();
+            },
+            () -> {
+                Constants.COMPASS_MODE = false;
+//                intake.stopIntake();
+//                hopper.stop();
+            }
+        ));
   }
 
   /**

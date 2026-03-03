@@ -179,6 +179,9 @@ public final class Constants {
     public static double ROBOT_HEADING_TOLERANCE_DEG = 0.0001;
     public static boolean HUB_TRACKING = false;
 
+    // COMPASS mode: left stick direction = robot heading AND drive direction while intaking
+    public static boolean COMPASS_MODE = true;
+
     // Interpolation table
     public static double[] FLYWHEEL_SPEED_TABLE = {3550, 3650, 3850, 3850, 4300, 4400}; // Converted from percentages to RPM
     public static double[] FLYWHEEL_SPEED_DISTANCE_TABLE = {2, 2.5, 3, 3.5, 4, 4.5};

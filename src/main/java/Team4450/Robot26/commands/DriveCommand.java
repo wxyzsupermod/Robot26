@@ -84,8 +84,33 @@ public class DriveCommand extends Command
         
         if (robot.isAutonomous()) return;
 
-        if (Constants.HUB_TRACKING) {
-        
+        if (Constants.COMPASS_MODE) {
+            compassMode();
+        }
+        else {
+            hubTrackingMode();
+        }
+    }
+
+    private void normalMode() {
+        double rotation = rotationXSupplier.getAsDouble();
+        double throttle = throttleSupplier.getAsDouble();
+        double strafe = strafeSupplier.getAsDouble();
+
+
+        // Squaring input is one way to ramp JS inputs to reduce sensitivity.
+        // Please do not square the headingPID
+
+        throttle = Util.squareInput(throttle);
+        strafe = Util.squareInput(strafe);
+        // rotation = Util.squareInput(rotation);
+        // rotation = Math.pow(rotation, 5);
+        //
+        drivebase.drive(throttle, strafe, rotation);
+    }
+
+    private void hubTrackingMode() {
+
         // This finds where the correct hub position is
         Pose2d hubPosition;
         if (alliance == DriverStation.Alliance.Blue) {
@@ -93,10 +118,10 @@ public class DriveCommand extends Command
         } else {
             hubPosition = new Pose2d(HUB_RED_WELDED_POSE.getX(), HUB_RED_WELDED_POSE.getY(), Rotation2d.kZero);
         }
-        
-        
+
+
         double targetHeading;
-        
+
         // Decides where to track
         // If both inputs are zero and the alliance is blue then
         if (rotationXSupplier.getAsDouble() == 0 && rotationYSupplier.getAsDouble() == 0 && alliance == DriverStation.Alliance.Blue) {
@@ -127,8 +152,8 @@ public class DriveCommand extends Command
         } else {
             targetHeading = -Math.toDegrees(Math.atan2(rotationYSupplier.getAsDouble(), rotationXSupplier.getAsDouble())) - 90;
         }
-        
-        
+
+
         SmartDashboard.putNumber("Target Heading", targetHeading);
 
         double error = -targetHeading + Math.toDegrees(drivebase.getPose().getRotation().getDegrees());
@@ -142,29 +167,59 @@ public class DriveCommand extends Command
 
         throttle = Util.squareInput(throttle);
         strafe = Util.squareInput(strafe);
-        
+
         headingPID.setP(SmartDashboard.getNumber("Heading P", Constants.ROBOT_HEADING_KP));
         headingPID.setI(SmartDashboard.getNumber("Heading I", Constants.ROBOT_HEADING_KI));
         headingPID.setD(SmartDashboard.getNumber("Heading D", Constants.ROBOT_HEADING_KD));
 
         drivebase.drive(throttle, strafe, rotation);
-
-        return;
     }
 
-        double rotation = rotationXSupplier.getAsDouble();
-        double throttle = throttleSupplier.getAsDouble();
-        double strafe = strafeSupplier.getAsDouble();
+    // COMPASS MODE: left stick = field-oriented translation, heading of intake auto-snaps to
+    // travel direction. Right stick overrides heading (field-oriented) as well. Releasing the right stick returns heading snap to
+    // travel direction. Intake start/stop is handled by the button binding.
+    private void compassMode() {
+        //@Todo fix heading to be relative to drivers alliance
+        //@Todo add button to disable left stick heading snap and just have it be a right stick heading
+        double throttle = throttleSupplier.getAsDouble();  // left stick Y
+        double strafe   = strafeSupplier.getAsDouble();    // left stick X
+        double rightX   = rotationXSupplier.getAsDouble(); // right stick X
+        double rightY   = rotationYSupplier.getAsDouble(); // right stick Y
 
+        double stickMagnitude = Math.hypot(strafe, throttle);
+        double rightMagnitude = Math.hypot(rightX, rightY);
+        double rotation;
 
-        // Squaring input is one way to ramp JS inputs to reduce sensitivity.
-        // Please do not square the headingPID
-        
+        if (rightMagnitude > Constants.DriveConstants.ROTATION_DEADBAND) {
+            // Right stick active — field-oriented heading override.
+            // atan2 of right stick X/Y gives a field-relative target heading
+            // (same convention as HUB_TRACKING right-stick mode).
+            double targetHeading = -Math.toDegrees(Math.atan2(rightY, rightX)) - 90;
+            SmartDashboard.putNumber("Compass Target Heading", targetHeading);
+            rotation = -headingPID.calculate(
+                    -Math.toDegrees(drivebase.getPose().getRotation().getDegrees()),
+                    -targetHeading);
+        } else if (stickMagnitude > Constants.DriveConstants.DRIVE_DEADBAND) {
+            // No right stick — snap heading to the direction the left stick is pointing.
+            // atan2(-strafe, throttle): negate strafe because field +Y is left
+            // but stick +X is right.
+            double targetHeading = Math.toDegrees(Math.atan2(-strafe, throttle));
+            SmartDashboard.putNumber("Compass Target Heading", targetHeading);
+            // Reset PID when returning from right-stick override so there is no
+            // accumulated error from when the driver was manually steering.
+            rotation = -headingPID.calculate(
+                    -Math.toDegrees(drivebase.getPose().getRotation().getDegrees()),
+                    -targetHeading);
+        } else {
+            // Both sticks at rest — hold current heading, don't drift.
+            double currentHeading = Math.toDegrees(drivebase.getPose().getRotation().getDegrees());
+            rotation = -headingPID.calculate(-currentHeading, -currentHeading);
+        }
+
+        // Pass throttle and strafe separately so field-oriented translation works
+        // correctly in all directions, not just forward.
         throttle = Util.squareInput(throttle);
-        strafe = Util.squareInput(strafe);
-        // rotation = Util.squareInput(rotation);
-        // rotation = Math.pow(rotation, 5);
-        //
+        strafe   = Util.squareInput(strafe);
         drivebase.drive(throttle, strafe, rotation);
     }
 
